@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wenglu · AI 智能体 & 论文转实践</title>
+<style>
+  * { margin: 0; box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { font-family: "PingFang SC", -apple-system, "Helvetica Neue", sans-serif;
+         background: #F2EDE3; color: #1E1B16; overflow-x: hidden; }
+  #stage { position: fixed; inset: 0; z-index: 0; }
+  #scroller { position: relative; z-index: 1; height: 400vh; pointer-events: none; }
+
+  .panel { position: fixed; z-index: 2; pointer-events: none;
+           opacity: 0; transition: opacity .25s; max-width: min(560px, 82vw); }
+  .panel.on { pointer-events: auto; }
+  .panel .kicker { font-size: 14px; letter-spacing: 5px; color: #A0968A;
+                   font-weight: 700; margin-bottom: 14px; }
+  .panel h1 { font-size: clamp(36px, 5vw, 62px); line-height: 1.18; font-weight: 800; white-space: nowrap; }
+  .panel h2 { font-size: clamp(30px, 4.5vw, 52px); line-height: 1.2; font-weight: 800; }
+  .panel .accent { color: #E8481C; }
+  .panel p { margin-top: 18px; font-size: clamp(15px, 1.6vw, 19px); line-height: 1.75; color: #57503F; }
+  .panel .cardrow { margin-top: 22px; display: flex; flex-direction: column; gap: 12px; }
+  .panel .card { background: rgba(255,255,255,.72); backdrop-filter: blur(6px);
+                 border: 1px solid rgba(30,27,22,.08); border-radius: 16px; padding: 16px 20px; }
+  .panel .card b { font-size: 16px; }
+  .panel .card span { display: block; font-size: 14px; color: #6B6455; margin-top: 4px; line-height: 1.6; }
+  .panel a { color: #E8481C; text-decoration: none; font-weight: 700; }
+  .panel a:hover { text-decoration: underline; }
+
+  #p0 { left: 7vw; top: 22vh; }
+  #p1 { right: 7vw; top: 18vh; text-align: left; }
+  #p2 { left: 7vw; top: 20vh; }
+  #p3 { left: 50%; top: 16vh; transform: translateX(-50%); text-align: center; }
+
+  #hint { position: fixed; bottom: 26px; left: 50%; transform: translateX(-50%);
+          z-index: 2; font-size: 13px; letter-spacing: 3px; color: #A0968A;
+          animation: bob 1.8s ease-in-out infinite; }
+  @keyframes bob { 50% { transform: translate(-50%, 6px); } }
+  .foot-links { margin-top: 26px; display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
+  .foot-links a { background: #1E1B16; color: #F2EDE3 !important; border-radius: 999px;
+                  padding: 12px 26px; font-size: 15px; }
+  .foot-links a.alt { background: #E8481C; }
+  .foot-links a:hover { text-decoration: none; opacity: .88; }
+</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<div id="scroller"></div>
+
+<!-- ===== 个人信息集中在下面四个 panel，替换文字即可 ===== -->
+<section class="panel" id="p0">
+  <div class="kicker">HELLO 👋</div>
+  <h1>我是 <span class="accent">Wenglu</span><br>把论文变成生产力</h1>
+  <p>AI 智能体方向。信条：一线论文不该只被读完，
+     应该被跑通、开源、变成每天顺手用的工具。</p>
+</section>
+
+<section class="panel" id="p1">
+  <div class="kicker">01 · 论文转实践</div>
+  <h2>读到的方法<br>都要<span class="accent">亲手跑通</span></h2>
+  <div class="cardrow">
+    <div class="card"><b>resource2skill</b>
+      <span>微软 Resource2Skill 论文的原创落地：让 AI 看教程视频，自动蒸馏成可复用技能。已开源（MIT）。</span></div>
+    <div class="card"><b>论文转实践 · 系列</b>
+      <span>每期挑一篇值得动手的论文，跑通、复盘、放出全部过程与代码。</span></div>
+  </div>
+</section>
+
+<section class="panel" id="p2">
+  <div class="kicker">02 · 内容创作</div>
+  <h2>用数据做内容<br>用内容<span class="accent">验证数据</span></h2>
+  <div class="cardrow">
+    <div class="card"><b>小红书 · @狗阿宝</b>
+      <span>AI 资讯与实践。单篇最高 2.6 万观看；自建数据管线逐小时追踪每篇笔记的推流轨迹。</span></div>
+    <div class="card"><b>方法论</b>
+      <span>选题看对标库、发布看时段、复盘看漏斗——内容也是一门实验科学。</span></div>
+  </div>
+</section>
+
+<section class="panel" id="p3">
+  <div class="kicker">SAY HI</div>
+  <h2>一起把 AI<br><span class="accent">用起来</span></h2>
+  <div class="foot-links">
+    <a href="https://github.com/shaowenglu-afk" target="_blank">GitHub</a>
+    <a class="alt" href="https://www.xiaohongshu.com" target="_blank">小红书 @狗阿宝</a>
+  </div>
+</section>
+
+<div id="hint">SCROLL ↓</div>
+
+<script type="importmap">
+{ "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } }
+</script>
+<script type="module">
+import * as THREE from "three";
+
+const canvas = document.getElementById("stage");
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xF2EDE3);
+scene.fog = new THREE.Fog(0xF2EDE3, 9, 16);
+const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 50);
+
+/* ---------- 灯光：奶油底 + 柔和主光，粘土质感 ---------- */
+scene.add(new THREE.AmbientLight(0xfff4e6, 0.85));
+const key = new THREE.DirectionalLight(0xffffff, 1.5);
+key.position.set(3, 6, 4);
+scene.add(key);
+const rim = new THREE.DirectionalLight(0xE8481C, 0.35);
+rim.position.set(-4, 2, -3);
+scene.add(rim);
+
+/* ---------- 地面 ---------- */
+const ground = new THREE.Mesh(
+  new THREE.CircleGeometry(7, 48),
+  new THREE.MeshStandardMaterial({ color: 0xE7DFD0, roughness: 1 })
+);
+ground.rotation.x = -Math.PI / 2;
+scene.add(ground);
+const mat = (c, r = 0.6) => new THREE.MeshStandardMaterial({ color: c, roughness: r });
+
+/* ---------- 粘土小人（程序化；日后可整体替换成 Meshy 导出的 GLB） ---------- */
+const char = new THREE.Group();
+const SKIN = 0xF2C79E, SWEATER = 0xE8764A, PANTS = 0x3A4157, HAIR = 0x2A2320;
+
+const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.44, 0.6, 8, 24), mat(SWEATER, 0.75));
+body.position.y = 1.05; body.scale.set(1, 1, 0.8);
+char.add(body);
+const headGrp = new THREE.Group(); headGrp.position.y = 2.02; char.add(headGrp);
+const head = new THREE.Mesh(new THREE.SphereGeometry(0.52, 32, 32), mat(SKIN, 0.55));
+head.scale.set(1, 1.08, 0.95); headGrp.add(head);
+const hair = new THREE.Mesh(new THREE.SphereGeometry(0.545, 32, 32,
+  0, Math.PI * 2, 0, Math.PI * 0.55), mat(HAIR, 0.8));
+hair.position.set(0, 0.06, -0.045); hair.scale.set(1, 1.04, 0.98);
+headGrp.add(hair);
+
+const eyes = [];
+for (const s of [-1, 1]) {
+  const eg = new THREE.Group();
+  const white = new THREE.Mesh(new THREE.SphereGeometry(0.115, 20, 20), mat(0xFFFFFF, 0.25));
+  const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.055, 16, 16), mat(0x241F1A, 0.3));
+  pupil.position.z = 0.075;
+  eg.add(white, pupil);
+  eg.position.set(0.185 * s, 0.02, 0.42);
+  eg.userData.pupil = pupil;
+  headGrp.add(eg); eyes.push(eg);
+  const brow = new THREE.Mesh(new THREE.CapsuleGeometry(0.02, 0.1, 4, 8), mat(HAIR, 0.8));
+  brow.rotation.z = Math.PI / 2 + 0.12 * s;
+  brow.position.set(0.185 * s, 0.2, 0.44);
+  headGrp.add(brow);
+  const blush = new THREE.Mesh(new THREE.CircleGeometry(0.06, 16),
+    new THREE.MeshBasicMaterial({ color: 0xF09A80, transparent: true, opacity: 0.55 }));
+  blush.position.set(0.3 * s, -0.14, 0.415);
+  blush.lookAt(blush.position.clone().multiplyScalar(2).add(new THREE.Vector3(0, -0.1, 0.6)));
+  headGrp.add(blush);
+}
+const mouth = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.022, 8, 20, Math.PI * 0.75), mat(0xB4553C, 0.4));
+mouth.position.set(0, -0.16, 0.44);
+mouth.rotation.set(0, 0, Math.PI + Math.PI * 0.125);
+headGrp.add(mouth);
+
+const armL = new THREE.Group(), armR = new THREE.Group();
+for (const [g, s] of [[armL, -1], [armR, 1]]) {
+  const a = new THREE.Mesh(new THREE.CapsuleGeometry(0.115, 0.5, 6, 14), mat(SWEATER, 0.75));
+  a.position.y = -0.3;
+  const hand = new THREE.Mesh(new THREE.SphereGeometry(0.115, 14, 14), mat(SKIN, 0.55));
+  hand.position.y = -0.62;
+  g.add(a, hand);
+  g.position.set(0.54 * s, 1.5, 0);
+  g.rotation.z = 0.28 * s;
+  char.add(g);
+}
+for (const s of [-1, 1]) {
+  const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.14, 0.34, 6, 14), mat(PANTS, 0.85));
+  leg.position.set(0.22 * s, 0.42, 0);
+  char.add(leg);
+  const shoe = new THREE.Mesh(new THREE.SphereGeometry(0.16, 14, 14), mat(0xF5F1E8, 0.5));
+  shoe.position.set(0.22 * s, 0.13, 0.06); shoe.scale.set(1, 0.62, 1.3);
+  char.add(shoe);
+}
+const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.85, 32),
+  new THREE.MeshBasicMaterial({ color: 0xD8CFBE, transparent: true, opacity: 0.7 }));
+shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.012;
+char.add(shadow);
+scene.add(char);
+
+/* ---------- 环绕漂浮的「贴纸」道具（emoji 画布贴图） ---------- */
+function token(emoji, angle, r, h) {
+  const cv = document.createElement("canvas"); cv.width = cv.height = 128;
+  const ctx = cv.getContext("2d");
+  ctx.font = "96px serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.fillText(emoji, 64, 70);
+  const tex = new THREE.CanvasTexture(cv);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.5),
+    new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide }));
+  m.userData = { angle, r, h, sp: 0.25 + Math.random() * 0.2 };
+  scene.add(m);
+  return m;
+}
+const tokens = [token("📄", 0.6, 2.6, 2.5), token("🛠️", 2.4, 2.8, 1.4),
+                token("📈", 4.0, 2.7, 2.2), token("🤖", 5.3, 2.6, 1.0)];
+
+/* ---------- 滚动驱动的镜头环绕 ---------- */
+const KEYS = [
+  { az: 0.00, r: 5.4, h: 1.7, ly: 1.35, lx: -0.85 },
+  { az: 0.95, r: 4.4, h: 1.5, ly: 1.45, lx: 0.9 },
+  { az: -0.95, r: 4.6, h: 2.1, ly: 1.3, lx: -0.9 },
+  { az: 0.35, r: 7.5, h: 2.0, ly: 2.6, lx: 0 },
+];
+const ease = x => x * x * (3 - 2 * x);
+let scrollT = 0;
+function updateCamera() {
+  const max = document.getElementById("scroller").offsetHeight - innerHeight;
+  scrollT = Math.min(3, (scrollY / Math.max(max, 1)) * 3);
+  const i = Math.min(2, Math.floor(scrollT));
+  const f = ease(Math.min(1, scrollT - i));
+  const a = KEYS[i], b = KEYS[i + 1];
+  const az = a.az + (b.az - a.az) * f, r = a.r + (b.r - a.r) * f;
+  const h = a.h + (b.h - a.h) * f, ly = a.ly + (b.ly - a.ly) * f;
+  const lx = a.lx + (b.lx - a.lx) * f;
+  camera.position.set(Math.sin(az) * r, h, Math.cos(az) * r);
+  camera.lookAt(lx, ly, 0);
+  document.querySelectorAll(".panel").forEach((p, idx) => {
+    const o = Math.max(0, 1 - Math.abs(scrollT - idx) * 1.9);
+    p.style.opacity = o;
+    p.classList.toggle("on", o > 0.5);
+  });
+  document.getElementById("hint").style.opacity = scrollT < 0.15 ? 1 : 0;
+}
+addEventListener("scroll", updateCamera, { passive: true });
+
+/* ---------- 眼神跟随 + 眨眼 + 待机动画 ---------- */
+const mouse = { x: 0, y: 0 };
+addEventListener("pointermove", e => {
+  mouse.x = (e.clientX / innerWidth) * 2 - 1;
+  mouse.y = (e.clientY / innerHeight) * 2 - 1;
+});
+let blink = 0, nextBlink = 2.5;
+const clock = new THREE.Clock();
+function tick() {
+  const t = clock.getElapsedTime(), dt = clock.getDelta() + 0.016;
+  char.position.y = Math.sin(t * 1.6) * 0.035;
+  headGrp.rotation.y = mouse.x * 0.3;
+  headGrp.rotation.x = mouse.y * 0.18;
+  armL.rotation.x = Math.sin(t * 1.6) * 0.08;
+  armR.rotation.x = -Math.sin(t * 1.6) * 0.08;
+  if (t > nextBlink) { blink = 0.13; nextBlink = t + 2.2 + Math.random() * 2.8; }
+  blink = Math.max(0, blink - dt);
+  for (const e of eyes) {
+    e.scale.y = blink > 0 ? 0.12 : 1;
+    e.userData.pupil.position.x = mouse.x * 0.045;
+    e.userData.pupil.position.y = -mouse.y * 0.04;
+  }
+  for (const m of tokens) {
+    const u = m.userData, a = u.angle + t * u.sp * 0.3;
+    m.position.set(Math.sin(a) * u.r, u.h + Math.sin(t * u.sp * 2) * 0.12, Math.cos(a) * u.r);
+    m.lookAt(camera.position);
+  }
+  renderer.render(scene, camera);
+  requestAnimationFrame(tick);
+}
+function resize() {
+  renderer.setSize(innerWidth, innerHeight);
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  updateCamera();
+}
+addEventListener("resize", resize);
+resize();
+tick();
+</script>
+</body>
+</html>
